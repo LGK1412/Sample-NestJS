@@ -15,6 +15,7 @@ import { LoginDto } from './dto/login.dto';
 import type { Request, Response } from 'express';
 import { RefreshTokenGuard } from 'src/core/guards/refresh-auth.guard';
 import { AuthRequest } from 'src/core/interfaces/auth-request.interface';
+import { GoogleLoginDto } from './dto/google-login.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -23,40 +24,69 @@ export class AuthController {
     private readonly userService: UserService,
   ) {}
 
-  @Post('register')
-  async register(@Body() createUserDto: CreateUserDto) {
-    return await this.userService.create(createUserDto);
-  }
+  // @Post('register')
+  // async register(@Body() createUserDto: CreateUserDto) {
+  //   return await this.userService.create(createUserDto);
+  // }
 
-  @Post('login')
-  async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  // @Post('login')
+  // async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
+  //   try {
+  //     const result = await this.authService.login(loginDto);
+
+  //     res.cookie('accessToken', result.accessToken, {
+  //       httpOnly: true,
+  //       secure: true,
+  //       sameSite: 'none',
+  //       maxAge: 5 * 60 * 1000,
+  //     });
+
+  //     res.cookie('refreshToken', result.refreshToken, {
+  //       httpOnly: true,
+  //       secure: true,
+  //       sameSite: 'none',
+  //       maxAge: 60 * 60 * 1000,
+  //     });
+
+  //     return {
+  //       success: true,
+  //     };
+  //   } catch (error) {
+  //     if (error instanceof UnauthorizedException) {
+  //       throw error;
+  //     }
+
+  //     throw new InternalServerErrorException('Login failed');
+  //   }
+  // }
+
+  @Post('google')
+  async googleLogin(@Body() googleLoginDto: GoogleLoginDto, @Res({ passthrough: true }) res: Response) {
     try {
-      const result = await this.authService.login(loginDto);
-
-      res.cookie('accessToken', result.accessToken, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        maxAge: 5 * 60 * 1000,
-      });
-
-      res.cookie('refreshToken', result.refreshToken, {
-        httpOnly: true,
-        secure: true,
-        sameSite: 'none',
-        maxAge: 60 * 60 * 1000,
-      });
-
-      return {
-        success: true,
-      };
+      const result = await this.authService.loginWithGoogle(googleLoginDto);
+      this.setAuthCookies(res, result);
+      return { success: true };
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
       }
-
-      throw new InternalServerErrorException('Login failed');
+      throw new InternalServerErrorException('Google login failed');
     }
+  }
+
+  private setAuthCookies(res: Response, tokens: { accessToken: string; refreshToken: string }): void {
+    res.cookie('accessToken', tokens.accessToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      maxAge: 5 * 60 * 1000,
+    });
+    res.cookie('refreshToken', tokens.refreshToken, {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      maxAge: 60 * 60 * 1000,
+    });
   }
 
   @Post('refresh')

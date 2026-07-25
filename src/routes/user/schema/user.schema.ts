@@ -14,21 +14,34 @@ export class User {
 
   @Prop({
     required: true,
-    unique: true,
   })
   email: string;
 
   @Prop({
-    required: true,
     select: false,
   })
-  password: string;
+  password?: string;
 
   @Prop({
     select: false,
-    default: 'user',
+    required: true,
   })
   role: string;
+
+  @Prop({ required: true, select: false })
+  authProvider: string;
+
+  @Prop({ select: false })
+  avatar?: string;
+
+  @Prop({ required: true, unique: true, select: false })
+  emailHash: string;
+
+  @Prop({ required: true, unique: true, select: false })
+  usernameHash: string;
+
+  @Prop({ unique: true, sparse: true, select: false })
+  googleIdHash?: string;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
-import { hashPassword } from 'src/utils/bcrypt';
-import { User, UserDocument } from './schema/user.entity';
+import { hashPassword } from 'src/utils/password';
+import { createBlindIndex, encryptData } from 'src/utils/encryption';
+import { AuthProvider } from 'src/core/enum/auth-provider.enum';
+import { User, UserDocument } from './schema/user.schema';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import Redis from 'ioredis';
@@ -19,10 +21,17 @@ export class UserService {
     try {
       const hashedPassword = await hashPassword(createUserDto.password);
 
-      const newUser = new this.userModel({
+      const encrypted = encryptData({
         username: createUserDto.username,
-        email: createUserDto.email,
+        email: createUserDto.email.toLowerCase(),
+        role: 'user',
+        authProvider: AuthProvider.LOCAL,
+      });
+      const newUser = new this.userModel({
+        ...encrypted,
         password: hashedPassword,
+        emailHash: createBlindIndex(createUserDto.email),
+        usernameHash: createBlindIndex(createUserDto.username),
       });
 
       await newUser.save();

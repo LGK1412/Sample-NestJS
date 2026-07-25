@@ -186,6 +186,15 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 # Redis local bằng Docker
 REDIS_URL=redis://localhost:6379
+
+# OAuth 2.0 Web Client ID từ Google Cloud Console
+GOOGLE_CLIENT_ID=your_google_web_client_id.apps.googleusercontent.com
+
+# Khóa AES-256-GCM: đúng 32 byte được mã hóa base64
+USER_ENCRYPTION_KEY=replace_with_a_base64_32_byte_key
+
+# Khóa bí mật dùng tạo blind index HMAC-SHA-256
+USER_INDEX_KEY=replace_with_a_random_secret
 ```
 
 - `PORT`: cổng server; mặc định là `3000`.
@@ -194,6 +203,21 @@ REDIS_URL=redis://localhost:6379
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`: đã có trong config nhưng logic token hiện chưa dùng riêng.
 - `CLOUDINARY_*`: thông tin tài khoản Cloudinary cho chức năng upload.
 - `REDIS_URL`: URL Redis. Nếu dùng dịch vụ cloud như Upstash, thay bằng URL do dịch vụ cung cấp.
+- `GOOGLE_CLIENT_ID`: OAuth 2.0 Client ID loại **Web application** trong Google Cloud Console. Giá trị này phải khớp với `audience` của Google ID token client gửi tới `POST /auth/google`.
+- `USER_ENCRYPTION_KEY`: khóa AES-256-GCM dùng mã hóa dữ liệu user. Chuỗi base64 phải giải mã thành đúng 32 byte.
+- `USER_INDEX_KEY`: khóa bí mật dùng tạo blind index để truy vấn user mà không lưu dữ liệu gốc dạng plaintext.
+
+Tạo riêng hai khóa ngẫu nhiên bằng Node.js:
+
+```bash
+# Dùng output đầu tiên cho USER_ENCRYPTION_KEY
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# Chạy lại và dùng output thứ hai cho USER_INDEX_KEY
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Không dùng chung một giá trị cho hai khóa. Không đổi hoặc làm mất `USER_ENCRYPTION_KEY` sau khi đã lưu user vì dữ liệu cũ sẽ không thể giải mã. Nếu đổi `USER_INDEX_KEY`, toàn bộ blind index hiện có phải được tạo lại.
 
 Không commit file `.env` chứa thông tin thật lên Git. Sau khi MongoDB và Redis đã chạy, dùng `npm run start:dev` để khởi động project.
 
@@ -389,6 +413,15 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 # Local Redis running with Docker
 REDIS_URL=redis://localhost:6379
+
+# OAuth 2.0 Web Client ID from Google Cloud Console
+GOOGLE_CLIENT_ID=your_google_web_client_id.apps.googleusercontent.com
+
+# AES-256-GCM key: exactly 32 bytes encoded as base64
+USER_ENCRYPTION_KEY=replace_with_a_base64_32_byte_key
+
+# Secret used to create HMAC-SHA-256 blind indexes
+USER_INDEX_KEY=replace_with_a_random_secret
 ```
 
 - `PORT`: the server port; the default is `3000`.
@@ -397,5 +430,20 @@ REDIS_URL=redis://localhost:6379
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`: available in the configuration but not yet used separately by the current token logic.
 - `CLOUDINARY_*`: Cloudinary account details required by the upload feature.
 - `REDIS_URL`: the Redis connection URL. When using a cloud service such as Upstash, replace it with the URL supplied by that service.
+- `GOOGLE_CLIENT_ID`: an OAuth 2.0 **Web application** Client ID from Google Cloud Console. It must match the `audience` of the Google ID token sent by the client to `POST /auth/google`.
+- `USER_ENCRYPTION_KEY`: the AES-256-GCM key used to encrypt user data. The base64 text must decode to exactly 32 bytes.
+- `USER_INDEX_KEY`: a secret used to create searchable blind indexes without storing original values as plaintext.
+
+Generate two separate random keys with Node.js:
+
+```bash
+# Use the first output as USER_ENCRYPTION_KEY
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# Run again and use the second output as USER_INDEX_KEY
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+Do not reuse one value for both keys. Do not change or lose `USER_ENCRYPTION_KEY` after user data has been stored, because existing data would no longer be decryptable. Changing `USER_INDEX_KEY` requires rebuilding every existing blind index.
 
 Do not commit a `.env` file containing real credentials to Git. Once MongoDB and Redis are running, start the project with `npm run start:dev`.
