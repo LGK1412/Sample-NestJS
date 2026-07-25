@@ -263,7 +263,9 @@ The `@Module()` decorator commonly contains:
 - `providers`: declares the services or providers that belong to the module.
 - `exports`: exports providers or modules so that other modules can use them.
 
-Example: ![alt text](image.png)
+Example: 
+
+![alt text](readme-res/image.png)
 
 ## 4. Constructors in Controllers and Services
 
@@ -294,7 +296,7 @@ The `src/configs` directory groups the project's configuration. Environment vari
 
 Example:
 
-![alt text](image-2.png)
+![alt text](readme-res/image-2.png)
 
 ## 7. Guards
 
