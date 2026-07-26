@@ -14,6 +14,7 @@ async function bootstrap() {
     }),
   );
 
+  // Sửa lại khi có FE để giới hạn
   app.enableCors({
     origin: true,
     credentials: true,
