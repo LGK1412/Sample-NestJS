@@ -5,7 +5,7 @@ import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import Redis from 'ioredis';
 import { InjectRedis } from '@nestjs-modules/ioredis';
-import { IJwtPayload } from '../interfaces/JwtPayload.inteface';
+import { IJwtPayload } from '../interfaces/JwtPayload.interface';
 import { CookieRequest } from '../interfaces/cookie-request.interface';
 
 @Injectable()
@@ -18,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       jwtFromRequest: ExtractJwt.fromExtractors([
         (request: Request) => (request as CookieRequest).cookies?.accessToken ?? null,
       ]),
-      secretOrKey: configService.get<string>('jwt.secret')!,
+      secretOrKey: configService.get<string>('jwt.accessSecret')!,
       ignoreExpiration: false,
       passReqToCallback: true,
     });

@@ -1,63 +1,27 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { User } from 'src/routes/user/schema/user.schema';
 import { LoginDto } from './dto/login.dto';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import { InjectRedis } from '@nestjs-modules/ioredis';
-import { IJwtPayload } from 'src/core/interfaces/JwtPayload.inteface';
+import { IJwtPayload } from 'src/core/interfaces/JwtPayload.interface';
 import { JwtPayloadWithExp } from 'src/core/interfaces/jwt-payload-with-exp.interface';
 import { OAuth2Client } from 'google-auth-library';
 import { GoogleLoginDto } from './dto/google-login.dto';
 import { AuthProvider } from 'src/core/enum/auth-provider.enum';
-import { createBlindIndex, decryptData, encryptData } from 'src/utils/encryption';
+import { decryptData } from 'src/utils/encryption';
+import { UserService } from 'src/routes/user/user.service';
 
 @Injectable()
 export class AuthService {
   private readonly googleClient = new OAuth2Client();
 
   constructor(
-    @InjectModel(User.name) private readonly userModel: Model<User>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     @InjectRedis() private readonly redis: Redis,
-  ) { }
-
-  // async login(loginDto: LoginDto) {
-  //   const findUser = await this.userModel.findOne({ email: loginDto.email }).select('+password +role');
-
-  //   if (!findUser) {
-  //     throw new UnauthorizedException('Invalid email or password');
-  //   }
-
-  //   const checkPassword = await comparePassword(loginDto.password, findUser.password);
-
-  //   if (!checkPassword) {
-  //     throw new UnauthorizedException('Invalid email or password');
-  //   }
-
-  //   const payload: IJwtPayload = {
-  //     sub: findUser._id.toString(),
-  //     email: findUser.email,
-  //     role: findUser.role,
-  //   };
-
-  //   const accessToken = await this.jwtService.signAsync(payload, {
-  //     secret: this.configService.get('jwt.secret'),
-  //     expiresIn: '5m',
-  //   });
-
-  //   const refreshToken = await this.jwtService.signAsync(payload, {
-  //     secret: this.configService.get('jwt.secret'),
-  //     expiresIn: '1h',
-  //   });
-
-  //   await this.redis.set(refreshToken, 'refreshtoken', 'EX', 600);
-
-  //   return { accessToken, refreshToken };
-  // }
+    private readonly userService: UserService,
+  ) {}
 
   async loginWithGoogle(googleLoginDto: GoogleLoginDto) {
     const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
@@ -80,24 +44,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid Google account');
     }
 
-    const googleIdHash = createBlindIndex(googlePayload.sub);
-    let user = await this.userModel.findOne({ googleIdHash }).select('+role +authProvider');
+    let user = await this.userService.findByGoogleId(googlePayload.sub);
 
     if (!user) {
-      const username = googlePayload.name || googlePayload.email.split('@')[0];
-      const encrypted = encryptData({
-        username,
+      user = await this.userService.createGoogleUser({
+        googleId: googlePayload.sub,
         email: googlePayload.email.toLowerCase(),
-        role: 'user',
-        authProvider: AuthProvider.GOOGLE,
-        ...(googlePayload.picture ? { avatar: googlePayload.picture } : {}),
-      });
-
-      user = await this.userModel.create({
-        ...encrypted,
-        emailHash: createBlindIndex(googlePayload.email),
-        usernameHash: createBlindIndex(`${username}:${googlePayload.sub}`),
-        googleIdHash,
+        name: googlePayload.name,
+        picture: googlePayload.picture,
       });
     }
 
@@ -115,11 +69,11 @@ export class AuthService {
 
   private async issueTokens(payload: IJwtPayload) {
     const accessToken = await this.jwtService.signAsync(payload, {
-      secret: this.configService.get('jwt.secret'),
+      secret: this.configService.get('jwt.accessSecret'),
       expiresIn: '5m',
     });
     const refreshToken = await this.jwtService.signAsync(payload, {
-      secret: this.configService.get('jwt.secret'),
+      secret: this.configService.get('jwt.refreshSecret'),
       expiresIn: '1h',
     });
 
@@ -141,7 +95,7 @@ export class AuthService {
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
-      secret: this.configService.get('jwt.secret'),
+      secret: this.configService.get('jwt.accessSecret'),
       expiresIn: '5m',
     });
 
@@ -169,8 +123,6 @@ export class AuthService {
       return null;
     }
 
-    return this.userModel.findByIdAndUpdate(id, {
-      $unset: { refreshToken: '' },
-    });
+    return this.userService.removeRefreshToken(id);
   }
 }

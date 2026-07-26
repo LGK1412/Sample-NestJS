@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { IJwtPayload } from '../interfaces/JwtPayload.inteface';
+import { IJwtPayload } from '../interfaces/JwtPayload.interface';
 import { CookieRequest } from '../interfaces/cookie-request.interface';
 
 @Injectable()
@@ -15,7 +15,7 @@ export class RefreshTokenStrategy extends PassportStrategy(Strategy, 'jwt-refres
           return (request as CookieRequest).cookies?.refreshToken ?? null;
         },
       ]),
-      secretOrKey: configService.get<string>('jwt.secret')!,
+      secretOrKey: configService.get<string>('jwt.refreshSecret')!,
       ignoreExpiration: false,
     });
   }

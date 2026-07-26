@@ -10,12 +10,11 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { UserService } from 'src/routes/user/user.service';
-import { CreateUserDto } from 'src/routes/user/dto/create-user.dto';
-import { LoginDto } from './dto/login.dto';
 import type { Request, Response } from 'express';
 import { RefreshTokenGuard } from 'src/core/guards/refresh-auth.guard';
 import { AuthRequest } from 'src/core/interfaces/auth-request.interface';
 import { GoogleLoginDto } from './dto/google-login.dto';
+import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
 
 @Controller('auth')
 export class AuthController {
@@ -23,42 +22,6 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly userService: UserService,
   ) {}
-
-  // @Post('register')
-  // async register(@Body() createUserDto: CreateUserDto) {
-  //   return await this.userService.create(createUserDto);
-  // }
-
-  // @Post('login')
-  // async login(@Body() loginDto: LoginDto, @Res({ passthrough: true }) res: Response) {
-  //   try {
-  //     const result = await this.authService.login(loginDto);
-
-  //     res.cookie('accessToken', result.accessToken, {
-  //       httpOnly: true,
-  //       secure: true,
-  //       sameSite: 'none',
-  //       maxAge: 5 * 60 * 1000,
-  //     });
-
-  //     res.cookie('refreshToken', result.refreshToken, {
-  //       httpOnly: true,
-  //       secure: true,
-  //       sameSite: 'none',
-  //       maxAge: 60 * 60 * 1000,
-  //     });
-
-  //     return {
-  //       success: true,
-  //     };
-  //   } catch (error) {
-  //     if (error instanceof UnauthorizedException) {
-  //       throw error;
-  //     }
-
-  //     throw new InternalServerErrorException('Login failed');
-  //   }
-  // }
 
   @Post('google')
   async googleLogin(@Body() googleLoginDto: GoogleLoginDto, @Res({ passthrough: true }) res: Response) {
@@ -120,6 +83,7 @@ export class AuthController {
   }
 
   @Post('logout')
+  @UseGuards(JwtAuthGuard)
   async logout(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
     const authReq = req as AuthRequest;
     const accessToken = authReq.cookies.accessToken;

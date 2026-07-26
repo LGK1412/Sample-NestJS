@@ -19,11 +19,6 @@ export class User {
 
   @Prop({
     select: false,
-  })
-  password?: string;
-
-  @Prop({
-    select: false,
     required: true,
   })
   role: string;

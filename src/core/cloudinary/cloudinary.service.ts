@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { UploadApiResponse } from 'cloudinary';
 import { v2 as cloudinary } from 'cloudinary';
 import { CloudinaryDestroyResult } from 'src/core/interfaces/cloudinary-destroy-result.interface';
@@ -13,11 +13,14 @@ const toError = (reason: unknown): Error => {
 
 @Injectable()
 export class CloudinaryService {
-  async uploadImage(file: Buffer): Promise<UploadApiResponse> {
+  async uploadImage(file: Buffer, folder: string): Promise<UploadApiResponse> {
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
-          folder: 'cover_frame',
+          folder,
+          resource_type: 'image',
+          unique_filename: true,
+          overwrite: false,
         },
         (error, result) => {
           if (error) {
@@ -46,7 +49,7 @@ export class CloudinaryService {
         const destroyResult = result as CloudinaryDestroyResult;
 
         if (destroyResult.result === 'not found') {
-          return reject(new BadRequestException('Không tìm thấy file với public_id đã cung cấp.'));
+          return reject(new NotFoundException('Image not found'));
         }
 
         resolve(destroyResult);

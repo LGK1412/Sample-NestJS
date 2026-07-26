@@ -10,6 +10,6 @@ const models = [{ name: User.name, schema: UserSchema }];
   imports: [MongooseModule.forFeature(models)],
   controllers: [UserController],
   providers: [UserService],
-  exports: [UserService, MongooseModule.forFeature(models)],
+  exports: [UserService],
 })
 export class UserModule {}

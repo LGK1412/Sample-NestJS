@@ -1,36 +1,45 @@
-import { Controller, Delete, Get, Param, Post, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Delete,
+  Post,
+  Query,
+  Req,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from 'src/core/guards/jwt-auth.guard';
 import { UploadService } from './upload.service';
 import type { Request } from 'express';
-import { IJwtPayload } from 'src/core/interfaces/JwtPayload.inteface';
+import { IJwtPayload } from 'src/core/interfaces/JwtPayload.interface';
 import 'multer';
 
-@Controller('upload')
+@Controller('images')
+@UseGuards(JwtAuthGuard)
 export class UploadController {
-  constructor(private readonly uploadService: UploadService) { }
+  constructor(private readonly uploadService: UploadService) {}
 
   @Post()
-  @UseGuards(JwtAuthGuard)
-  @UseInterceptors(FileInterceptor('image'))
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+      fileFilter: (_request, file, callback) => {
+        if (!file.mimetype.startsWith('image/')) {
+          callback(new BadRequestException('Only image files are allowed'), false);
+          return;
+        }
+        callback(null, true);
+      },
+    }),
+  )
   async uploadImage(@UploadedFile() file: Express.Multer.File, @Req() req: Request) {
-    const result = await this.uploadService.uploadImage(file, (req?.user as IJwtPayload)?.sub);
-
-    return {
-      success: true,
-      url: result.url,
-    };
+    return this.uploadService.uploadImage(file, (req.user as IJwtPayload).sub);
   }
 
-  @Get('cover-frames')
-  @UseGuards(JwtAuthGuard)
-  async getCoverFrames(@Req() req: Request) {
-    return this.uploadService.getCoverFrames((req?.user as IJwtPayload)?.sub);
-  }
-
-  @Delete('remove-cover-frame/:id')
-  @UseGuards(JwtAuthGuard)
-  removeCoverFrame(@Param('id') id: string) {
-    return this.uploadService.removeCoverFrame(id);
+  @Delete()
+  deleteImage(@Query('publicId') publicId: string, @Req() req: Request) {
+    return this.uploadService.deleteImage(publicId, (req.user as IJwtPayload).sub);
   }
 }

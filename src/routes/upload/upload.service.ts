@@ -1,86 +1,78 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { CloudinaryService } from 'src/core/cloudinary/cloudinary.service';
-import { CoverFrame, CoverFrameDocument } from './schema/cover-frame.schema';
-import { Model, Types } from 'mongoose';
-import { InjectModel } from '@nestjs/mongoose';
+import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import 'multer';
 
-const getErrorMessage = (error: unknown, fallback: string): string =>
-  error instanceof Error ? error.message : fallback;
-
 @Injectable()
 export class UploadService {
-  constructor(
-    private readonly cloudinaryService: CloudinaryService,
-    @InjectModel(CoverFrame.name)
-    private readonly coverFrameModel: Model<CoverFrameDocument>,
-  ) {}
+  constructor(private readonly cloudinaryService: CloudinaryService) {}
 
-  async uploadImage(file: Express.Multer.File, user_id: string) {
-    const count = await this.coverFrameModel.countDocuments({
-      user_id: new Types.ObjectId(user_id),
-    });
+  async uploadImage(file: Express.Multer.File, userId: string) {
+    const folder = this.getUserFolder(userId);
 
-    if (count >= 5) {
-      throw new BadRequestException('You can only upload 5 cover frames');
-    }
     if (!file) {
-      throw new BadRequestException('File is required');
+      throw new BadRequestException('Image is required');
     }
 
     if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('Invalid image');
+      throw new BadRequestException('Only image files are allowed');
     }
 
     try {
       const webpBuffer = await sharp(file.buffer)
+        .rotate()
+        .resize({
+          width: 4096,
+          height: 4096,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
         .webp({
           quality: 80,
         })
         .toBuffer();
 
-      const uploadResult = await this.cloudinaryService.uploadImage(webpBuffer);
-
-      const coverFrame = await this.coverFrameModel.create({
-        user_id: new Types.ObjectId(user_id),
-        url: uploadResult.secure_url,
-        public_id: uploadResult.public_id,
-      });
+      const result = await this.cloudinaryService.uploadImage(webpBuffer, folder);
 
       return {
         success: true,
-        url: coverFrame.url,
+        image: {
+          url: result.secure_url,
+          publicId: result.public_id,
+          width: result.width,
+          height: result.height,
+          format: result.format,
+          bytes: result.bytes,
+        },
       };
-    } catch (error: unknown) {
-      throw new BadRequestException(getErrorMessage(error, 'Upload failed'));
+    } catch {
+      throw new BadRequestException('Invalid image or upload failed');
     }
   }
 
-  async removeCoverFrame(id: string) {
-    try {
-      const coverFrame = await this.coverFrameModel.findById(id).select('+public_id');
-      if (!coverFrame) {
-        throw new BadRequestException('Cover frame not found');
-      }
+  async deleteImage(publicId: string, userId: string) {
+    const folder = this.getUserFolder(userId);
 
-      await this.cloudinaryService.deleteFile(coverFrame.public_id);
-      await coverFrame.deleteOne();
-
-      return {
-        success: true,
-      };
-    } catch (error: unknown) {
-      throw new BadRequestException(getErrorMessage(error, 'Remove failed'));
+    if (!publicId?.trim()) {
+      throw new BadRequestException('publicId is required');
     }
+
+    if (!publicId.startsWith(`${folder}/`) || publicId.includes('..')) {
+      throw new ForbiddenException('You can only delete your own images');
+    }
+
+    await this.cloudinaryService.deleteFile(publicId);
+
+    return { success: true };
   }
 
-  async getCoverFrames(user_id: string) {
-    const frames = await this.coverFrameModel
-      .find({ user_id: new Types.ObjectId(user_id) })
-      .sort({ createdAt: -1 })
-      .lean();
+  private getUserFolder(userId: string): string {
+    if (!userId) {
+      throw new UnauthorizedException('Invalid access token');
+    }
 
-    return frames;
+    const ownerKey = createHash('sha256').update(userId).digest('hex');
+    return `images/users/${ownerKey}`;
   }
 }

@@ -17,7 +17,6 @@ import { seconds, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import Redis from 'ioredis';
 import { APP_GUARD } from '@nestjs/core';
-import { AdminModule } from './routes/admin/admin.module';
 
 @Module({
   imports: [
@@ -46,7 +45,7 @@ import { AdminModule } from './routes/admin/admin.module';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const redisUrl = configService.get<string>('REDIS_URL')!;
+        const redisUrl = configService.get<string>('redis.url')!;
         const parsedUrl = new URL(redisUrl);
 
         const isLocal = parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1';
@@ -97,7 +96,6 @@ import { AdminModule } from './routes/admin/admin.module';
     AuthModule,
     CloudinaryModule,
     UploadModule,
-    AdminModule,
   ],
   controllers: [],
   providers: [
@@ -109,4 +107,4 @@ import { AdminModule } from './routes/admin/admin.module';
     },
   ],
 })
-export class AppModule { }
+export class AppModule {}
