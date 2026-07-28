@@ -23,10 +23,12 @@ export class AuthService {
     private readonly userService: UserService,
   ) {}
 
+  // Login google
   async loginWithGoogle(googleLoginDto: GoogleLoginDto) {
-    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+    const clientId = this.configService.get<string>('GOOGLE_ANDROID_CLIENT_ID');
+
     if (!clientId) {
-      throw new Error('GOOGLE_CLIENT_ID is not configured');
+      throw new Error('GOOGLE_ANDROID_CLIENT_ID is not configured');
     }
 
     let ticket;
@@ -35,7 +37,8 @@ export class AuthService {
         idToken: googleLoginDto.idToken,
         audience: clientId,
       });
-    } catch {
+    } catch (error) {
+      console.error(error);
       throw new UnauthorizedException('Invalid Google ID token');
     }
     const googlePayload = ticket.getPayload();
@@ -62,11 +65,12 @@ export class AuthService {
 
     return this.issueTokens({
       sub: user._id.toString(),
-      email: decryptData(user.email),
+      email: user.email,
       role: decryptData(user.role),
     });
   }
 
+  // Hàm tạo Token
   private async issueTokens(payload: IJwtPayload) {
     const accessToken = await this.jwtService.signAsync(payload, {
       secret: this.configService.get('jwt.accessSecret'),
@@ -81,6 +85,7 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
+  // Hàm refresh lại token
   async refresh(refreshToken: string, user: IJwtPayload) {
     const redisRefreshToken = await this.redis.get(refreshToken);
 
@@ -102,6 +107,7 @@ export class AuthService {
     return { accessToken };
   }
 
+  // Đăng xuất xoá token khỏi redis
   async logout(id?: string, accessToken?: string, refreshToken?: string) {
     if (accessToken) {
       const decoded = this.jwtService.decode<JwtPayloadWithExp>(accessToken);

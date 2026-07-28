@@ -9,11 +9,13 @@ export type UserDocument = HydratedDocument<User>;
 export class User {
   @Prop({
     required: true,
+    index: true,
   })
   username: string;
 
   @Prop({
     required: true,
+    unique: true,
   })
   email: string;
 
@@ -28,12 +30,6 @@ export class User {
 
   @Prop({ select: false })
   avatar?: string;
-
-  @Prop({ required: true, unique: true, select: false })
-  emailHash: string;
-
-  @Prop({ required: true, unique: true, select: false })
-  usernameHash: string;
 
   @Prop({ unique: true, sparse: true, select: false })
   googleIdHash?: string;

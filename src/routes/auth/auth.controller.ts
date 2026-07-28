@@ -23,6 +23,7 @@ export class AuthController {
     private readonly userService: UserService,
   ) {}
 
+  // Login google
   @Post('google')
   async googleLogin(@Body() googleLoginDto: GoogleLoginDto, @Res({ passthrough: true }) res: Response) {
     try {
@@ -37,6 +38,7 @@ export class AuthController {
     }
   }
 
+  // Hàm set JWT cho user khi login
   private setAuthCookies(res: Response, tokens: { accessToken: string; refreshToken: string }): void {
     res.cookie('accessToken', tokens.accessToken, {
       httpOnly: true,
@@ -52,6 +54,7 @@ export class AuthController {
     });
   }
 
+  // Refresh lại token jwt khi hết hạn
   @Post('refresh')
   @UseGuards(RefreshTokenGuard)
   async refresh(@Res({ passthrough: true }) res: Response, @Req() req: Request) {
@@ -82,6 +85,7 @@ export class AuthController {
     }
   }
 
+  // Đăng xuất xoá full cookies các token
   @Post('logout')
   @UseGuards(JwtAuthGuard)
   async logout(@Res({ passthrough: true }) res: Response, @Req() req: Request) {

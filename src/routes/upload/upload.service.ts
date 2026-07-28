@@ -8,6 +8,7 @@ import 'multer';
 export class UploadService {
   constructor(private readonly cloudinaryService: CloudinaryService) {}
 
+  // Hàm upload
   async uploadImage(file: Express.Multer.File, userId: string) {
     const folder = this.getUserFolder(userId);
 
@@ -51,6 +52,7 @@ export class UploadService {
     }
   }
 
+  // Hàm delete
   async deleteImage(publicId: string, userId: string) {
     const folder = this.getUserFolder(userId);
 
@@ -67,6 +69,7 @@ export class UploadService {
     return { success: true };
   }
 
+  // Hàm lấy user folder
   private getUserFolder(userId: string): string {
     if (!userId) {
       throw new UnauthorizedException('Invalid access token');

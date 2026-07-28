@@ -14,15 +14,15 @@ export class UserService {
     @InjectRedis() private readonly redis: Redis,
   ) {}
 
+  // Tìm bằng googleID
   async findByGoogleId(googleId: string) {
     return this.userModel.findOne({ googleIdHash: createBlindIndex(googleId) }).select('+role +authProvider');
   }
 
+  // Tạo account google
   async createGoogleUser(googleAccount: { googleId: string; email: string; name?: string; picture?: string }) {
     const username = googleAccount.name || googleAccount.email.split('@')[0];
     const encrypted = encryptData({
-      username,
-      email: googleAccount.email.toLowerCase(),
       role: 'user',
       authProvider: AuthProvider.GOOGLE,
       ...(googleAccount.picture ? { avatar: googleAccount.picture } : {}),
@@ -30,16 +30,19 @@ export class UserService {
 
     return this.userModel.create({
       ...encrypted,
-      emailHash: createBlindIndex(googleAccount.email),
-      usernameHash: createBlindIndex(`${username}:${googleAccount.googleId}`),
+      username,
+      email: googleAccount.email.toLowerCase(),
       googleIdHash: createBlindIndex(googleAccount.googleId),
     });
   }
+
+  // Tìm user
   async findOne(id: string) {
     const user = await this.userModel.findById(id);
     return user;
   }
 
+  // Xoá refreshToken
   async removeRefreshToken(id: string) {
     return this.userModel.findByIdAndUpdate(id, {
       $unset: { refreshToken: '' },

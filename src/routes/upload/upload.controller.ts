@@ -21,6 +21,7 @@ import 'multer';
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
+  // Setup lưu tạm image vào bộ nhớ nếu có lỗi thì xoá
   @Post()
   @UseInterceptors(
     FileInterceptor('image', {
@@ -34,10 +35,12 @@ export class UploadController {
       },
     }),
   )
+  // Upload lên cloudinary 
   async uploadImage(@UploadedFile() file: Express.Multer.File, @Req() req: Request) {
     return this.uploadService.uploadImage(file, (req.user as IJwtPayload).sub);
   }
 
+  // Xoá ảnh trên cloudinary theo id
   @Delete()
   deleteImage(@Query('publicId') publicId: string, @Req() req: Request) {
     return this.uploadService.deleteImage(publicId, (req.user as IJwtPayload).sub);
